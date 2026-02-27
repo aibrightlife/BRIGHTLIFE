@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BrightLife AI | Trend Dashboard with Alerts</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Courier+Prime&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+:root{--primary:#4285F4;--success:#34A853;--warning:#FBBC05;--danger:#EA4335;--glass:rgba(255,255,255,0.7);--border:rgba(255,255,255,0.4);--text:#1d1d1f;--bg:linear-gradient(135deg,#eef2f3 0%,#8e9eab 100%);}
+[data-theme="dark"]{--glass:rgba(18,18,28,0.85);--border:rgba(255,255,255,0.1);--text:#f5f6fa;--bg:linear-gradient(135deg,#0f2027 0%,#203a43 50%,#2c5364 100%);}
+[data-mode="doctor"]{--glass:#fff;--text:#000;--bg:#f1f3f5;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);background-attachment:fixed;min-height:100vh;display:flex;justify-content:center;padding:20px;color:var(--text);transition:0.5s;}
+.brightlife-saas{width:100%;max-width:700px;background:var(--glass);backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px);border:1px solid var(--border);padding:35px;border-radius:45px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.2);transition:0.5s;}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;}
+.logo{font-weight:800;font-size:1.5rem;color:var(--primary);letter-spacing:-1px;}
+.logo span{color:var(--success);}
+.slogan{font-size:0.7rem;font-weight:600;opacity:0.6;display:block;margin-top:-5px;}
+.nav-switch{display:flex;background:rgba(0,0,0,0.05);padding:5px;border-radius:20px;margin-bottom:30px;}
+.nav-switch button{flex:1;border:none;padding:12px;border-radius:15px;cursor:pointer;font-weight:700;transition:0.3s;background:transparent;color:inherit;}
+.nav-switch .active{background:white;box-shadow:0 4px 15px rgba(0,0,0,0.1);color:#000;}
+.ai-box{background:linear-gradient(135deg, rgba(66,133,244,0.1), rgba(52,168,83,0.1));padding:20px;border-radius:25px;border:1px solid var(--primary);margin-bottom:20px;}
+.vitals-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:20px;}
+.card{background:rgba(255,255,255,0.1);padding:20px;border-radius:25px;border:1px solid var(--border);text-align:center;transition:0.3s;}
+.val{font-size:2.5rem;font-weight:800;display:block;}
+.doctor-ui{display:none;}
+[data-mode="doctor"] .patient-ui{display:none;}
+[data-mode="doctor"] .doctor-ui{display:block;}
+[data-mode="doctor"] .brightlife-saas{border-radius:10px;border:2px solid #000;padding:20px;}
+.clinical-table{width:100%;border-collapse:collapse;font-family:'Courier Prime',monospace;font-size:0.75rem;}
+.clinical-table th{background:#000;color:#fff;padding:10px;text-align:left;}
+.clinical-table td{padding:10px;border-bottom:1px solid #ddd;}
+textarea{width:100%;height:70px;border-radius:20px;padding:15px;border:1px solid var(--border);background:rgba(255,255,255,0.05);color:inherit;resize:none;}
+.pulse-dot{display:inline-block;width:8px;height:8px;background:var(--success);border-radius:50%;animation:pulse 2s infinite;}
+@keyframes pulse{0%{transform:scale(0.9);opacity:1;}50%{transform:scale(1.4);opacity:0.4;}100%{transform:scale(0.9);opacity:1;}}
+canvas{width:100%;height:200px;margin-bottom:20px;}
+@media(max-width:500px){.vitals-grid{grid-template-columns:1fr;} .nav-switch button{font-size:0.8rem;}}
+</style>
+</head>
+<body data-mode="patient" data-theme="light">
+
+<div class="brightlife-saas">
+<div class="header">
+<div><div class="logo">Bright<span>Life</span> AI</div><span class="slogan">Your 24/7 AI Tracking Doctor</span></div>
+<button onclick="toggleTheme()" style="background:none;border:none;cursor:pointer;font-size:1.2rem;">🌓</button>
+</div>
+
+<div class="nav-switch">
+<button id="p-btn" class="active" onclick="setMode('patient')">Patient View</button>
+<button id="d-btn" onclick="setMode('doctor')">Doctor Portal</button>
+</div>
+
+<div class="patient-ui">
+<div class="ai-box">
+<div style="font-size:0.6rem;font-weight:800;color:var(--primary);letter-spacing:1px;margin-bottom:5px;">AI DIAGNOSTIC INSIGHT</div>
+<div id="ai-text" style="font-size:0.85rem;line-height:1.4;font-weight:600;">Connecting to sensors...</div>
+</div>
+
+<div class="vitals-grid">
+<div class="card"><small style="opacity:0.6">Heart Rate</small><span class="val" id="hr-val">--</span><small>BPM</small></div>
+<div class="card"><small style="opacity:0.6">Stability</small><span class="val" id="score-val">--</span><small>% INDEX</small></div>
+</div>
+
+<div style="margin-bottom:10px;font-weight:700;">Weekly Trend Dashboard</div>
+<canvas id="trendDashboard"></canvas>
+
+<div style="position:relative;">
+<textarea id="journal" placeholder="How are you feeling? (Voice enabled)"></textarea>
+<button onclick="startVoice()" style="position:absolute;right:15px;bottom:15px;background:none;border:none;cursor:pointer;font-size:1.2rem;">🎤</button>
+</div>
+<button onclick="syncData()" style="width:100%;padding:15px;border-radius:20px;border:none;background:var(--primary);color:white;font-weight:800;margin-top:15px;cursor:pointer;">MANUAL DOCTOR SYNC</button>
+</div>
+
+<div class="doctor-ui">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+<h4 style="margin:0;font-family:monospace;">ENC_DATA_STREAM_v5</h4>
+<span style="font-size:0.7rem;font-weight:bold;"><span class="pulse-dot"></span> LIVE CLINICAL FEED</span>
+</div>
+<table class="clinical-table">
+<thead><tr><th>TIMESTAMP</th><th>BPM</th><th>SCORE</th><th>NOTES</th></tr></thead>
+<tbody id="log-table"></tbody>
+</table>
+<div style="display:flex;gap:10px;margin-top:20px;">
+<button onclick="window.print()" style="flex:1;padding:10px;background:#000;color:#fff;font-weight:bold;cursor:pointer;">PRINT EMR</button>
+<button onclick="exportCSV()" style="flex:1;padding:10px;background:var(--success);color:#fff;font-weight:bold;cursor:pointer;">EXPORT CSV</button>
+</div>
+</div>
+</div>
+
+<script>
+function setMode(m){document.body.setAttribute('data-mode',m);document.getElementById('p-btn').className=(m==='patient')?'active':'';document.getElementById('d-btn').className=(m==='doctor')?'active':'';}
+function toggleTheme(){document.body.setAttribute('data-theme',document.body.getAttribute('data-theme')==='dark'?'light':'dark');}
+function startVoice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert("Browser does not support Speech API");const rec=new R();rec.continuous=true;rec.interimResults=true;rec.onresult=e=>{document.getElementById('journal').value=e.results[0][0].transcript};rec.start();}
+let history7Days=JSON.parse(localStorage.getItem('history7Days'))||[];
+
+function syncData(){
+    const hr=Math.floor(65+Math.random()*45);
+    const score=100-(hr>100?20:0);
+    const note=document.getElementById('journal').value;
+    document.getElementById('hr-val').innerText=hr;
+    document.getElementById('score-val').innerText=score;
+
+    let aiMsg="Vital signs optimal. Deep sleep recovery efficient.";
+    if(hr>100) aiMsg="⚠️ Tachycardia detected. Avoid caffeine & breathe calmly.";
+    if(hr<50) aiMsg="⚠️ Bradycardia detected. Monitor activity.";
+    if(score<70) aiMsg+=" ⚠️ Stability low. Rest more.";
+    if(note.toLowerCase().includes("pain")) aiMsg+=" 📝 Symptom logged.";
+    document.getElementById('ai-text').innerText=aiMsg;
+
+    const table=document.getElementById('log-table');
+    const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const row=document.createElement('tr');
+    row.innerHTML=`<td>${time}</td><td>${hr}</td><td>${score}%</td><td>${note||'Periodic check-in'}</td>`;
+    table.insertBefore(row,table.firstChild);
+    if(table.children.length>12)table.removeChild(table.lastChild);
+    document.getElementById('journal').value="";
+
+    const today=new Date().toISOString().split('T')[0];
+    let dayEntry=history7Days.find(d=>d.date===today);
+    if(!dayEntry){dayEntry={date:today,hr:[],score:[],sleep:420}; history7Days.push(dayEntry);}
+    dayEntry.hr.push(hr); dayEntry.score.push(score); dayEntry.sleep=420;
+    if(history7Days.length>7) history7Days.shift();
+    localStorage.setItem('history7Days',JSON.stringify(history7Days));
+    updateTrendDashboard();
+    localStorage.setItem('log',table.innerHTML);
+}
+
+document.getElementById('log-table').innerHTML=localStorage.getItem('log')||'';
+
+// Trend Dashboard with alert zones
+let trendDashboard=new Chart(document.getElementById('trendDashboard'),{
+type:'line',
+data:{labels:[],datasets:[
+{name:'Heart Rate',data:[],borderColor:'#EA4335',backgroundColor:'rgba(234,67,53,0.2)',fill:true,tension:0.3,yAxisID:'y1'},
+{name:'Stability',data:[],borderColor:'#34A853',backgroundColor:'rgba(52,168,83,0.2)',fill:true,tension:0.3,yAxisID:'y2'},
+{name:'Sleep',data:[],type:'bar',backgroundColor:'#311b92',yAxisID:'y3'}
+]},
+options:{
+responsive:true,
+plugins:{
+tooltip:{enabled:true},
+annotation:{
+annotations:{
+hrHigh:{type:'box',yMin:101,yMax:200,yScaleID:'y1',backgroundColor:'rgba(234,67,53,0.2)',borderWidth:0},
+hrModerate:{type:'box',yMin:90,yMax:100,yScaleID:'y1',backgroundColor:'rgba(255,193,7,0.2)',borderWidth:0},
+scoreLow:{type:'box',yMin:0,yMax:60,yScaleID:'y2',backgroundColor:'rgba(234,67,53,0.2)',borderWidth:0},
+scoreModerate:{type:'box',yMin:61,yMax:80,yScaleID:'y2',backgroundColor:'rgba(255,193,7,0.2)',borderWidth:0},
+sleepLow:{type:'box',yMin:0,yMax:360,yScaleID:'y3',backgroundColor:'rgba(234,67,53,0.2)',borderWidth:0},
+sleepModerate:{type:'box',yMin:361,yMax:420,yScaleID:'y3',backgroundColor:'rgba(255,193,7,0.2)',borderWidth:0}
+}
+}
+},
+scales:{
+y1:{type:'linear',position:'left',beginAtZero:true,title:{display:true,text:'BPM'}},
+y2:{type:'linear',position:'right',beginAtZero:true,max:100,title:{display:true,text:'Stability %'}},
+y3:{type:'linear',position:'right',beginAtZero:true,title:{display:true,text:'Sleep mins'},grid:{drawOnChartArea:false}}
+}
+}
+});
+
+function updateTrendDashboard(){
+const labels=history7Days.map(d=>d.date);
+const hr=history7Days.map(d=>Math.round(d.hr.reduce((a,b)=>a+b,0)/d.hr.length||0));
+const score=history7Days.map(d=>Math.round(d.score.reduce((a,b)=>a+b,0)/d.score.length||0));
+const sleep=history7Days.map(d=>d.sleep);
+trendDashboard.data.labels=labels;
+trendDashboard.data.datasets[0].data=hr;
+trendDashboard.data.datasets[1].data=score;
+trendDashboard.data.datasets[2].data=sleep;
+trendDashboard.update();
+}
+
+setInterval(syncData,10000); syncData();
+
+function exportCSV(){
+let csv="Time,BPM,Score,Notes\n";
+document.querySelectorAll("#log-table tr").forEach(tr=>{csv+=Array.from(tr.children).map(td=>td.innerText).join(",")+"\n";});
+const blob=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='BrightLife_Report.csv'; a.click();
+}
+</script>
+</body>
+</html>
